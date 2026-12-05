@@ -4,10 +4,22 @@
 //! Sanitize/Crypto Erase. Requires running elevated, and the target volume
 //! must be dismounted/locked before any destructive ioctl.
 
-use scrambled_core::{BlockDevice, DeviceInfo, EraseCapabilities, Result, ScrambledError, WipeMethod};
+use scrambled_core::{
+    BlockDevice, DeviceInfo, EraseCapabilities, Result, ScrambledError, WipeMethod,
+};
 
 pub struct WindowsDevice {
     info: DeviceInfo,
+}
+
+/// Lets platform-agnostic callers say `platform::Device::open(info)`
+/// without caring which concrete type backs it on this OS.
+pub type Device = WindowsDevice;
+
+impl WindowsDevice {
+    pub fn open(info: DeviceInfo) -> Self {
+        Self { info }
+    }
 }
 
 impl BlockDevice for WindowsDevice {

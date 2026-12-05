@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  fmt:
+    name: rustfmt
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - run: cargo fmt --all -- --check
+
+  build-test:
+    name: build & test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Build
+        run: cargo build --workspace --all-targets
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Unit tests
+        run: cargo test --workspace
+
+  # Everything above only proves the code compiles and that logic with no
+  # OS dependency behaves correctly. This job is the one that actually
+  # proves the Linux backend erases and verifies real data on a real
+  # block device, not a mock - a disposable loopback device standing in
+  # for a drive.
+  linux-loopback-integration:
+    name: Linux HAL integration (real block device)
+    needs: build-test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Set up a disposable loopback device
+        run: |
+          truncate -s 64M /tmp/scrambled-test.img
+          loop_dev=$(sudo losetup -fP --show /tmp/scrambled-test.img)
+          sudo chmod 666 "$loop_dev"
+          echo "SCRAMBLED_TEST_DEVICE=$loop_dev" >> "$GITHUB_ENV"
+
+      - name: Run Linux HAL loopback tests
+        run: cargo test -p scrambled-hal --test linux_block_device -- --nocapture
+
+      - name: Exercise the real CLI binary against the loopback device
+        run: |
+          cargo build -p scrambled-cli
+          ./target/debug/scrambled wipe "$SCRAMBLED_TEST_DEVICE" --method zero
+          ./target/debug/scrambled wipe "$SCRAMBLED_TEST_DEVICE" --method dod3
+
+      - name: Tear down the loopback device
+        if: always()
+        run: sudo losetup -d "$SCRAMBLED_TEST_DEVICE" || true

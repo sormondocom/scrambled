@@ -5,10 +5,22 @@
 //! instead, which is a real capability gap worth surfacing in the UI
 //! rather than quietly degrading to a weaker method.
 
-use scrambled_core::{BlockDevice, DeviceInfo, EraseCapabilities, Result, ScrambledError, WipeMethod};
+use scrambled_core::{
+    BlockDevice, DeviceInfo, EraseCapabilities, Result, ScrambledError, WipeMethod,
+};
 
 pub struct MacOsDevice {
     info: DeviceInfo,
+}
+
+/// Lets platform-agnostic callers say `platform::Device::open(info)`
+/// without caring which concrete type backs it on this OS.
+pub type Device = MacOsDevice;
+
+impl MacOsDevice {
+    pub fn open(info: DeviceInfo) -> Self {
+        Self { info }
+    }
 }
 
 impl BlockDevice for MacOsDevice {

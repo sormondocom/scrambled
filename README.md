@@ -19,8 +19,13 @@ isn't limited to a crippled free edition.
 
 ## Status
 
-Early scaffolding. The workspace builds, but every HAL backend currently
-returns `NotImplemented` — see `hal/src/{linux,windows,macos}`.
+The Linux backend is real: `/sys/block` enumeration, software overwrite
+passes (zero/random/DoD 3- & 7-pass/custom) with exact verification,
+ATA Secure Erase and NVMe Sanitize/Crypto Erase over `SG_IO`/NVMe admin
+ioctls, and ATA HPA detection/removal. CI exercises the overwrite/verify
+path against a real loopback block device, not a mock. DCO removal and
+the Windows/macOS backends are still `NotImplemented` stubs — see
+`hal/src/{linux,windows,macos}`.
 
 ## Layout
 

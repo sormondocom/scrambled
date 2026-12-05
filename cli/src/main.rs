@@ -1,9 +1,12 @@
 use clap::{Parser, Subcommand, ValueEnum};
-use scrambled_core::WipeMethod;
+use scrambled_core::{BlockDevice, WipeMethod};
 use scrambled_hal::platform;
 
 #[derive(Parser)]
-#[command(name = "scrambled", about = "Open-source, cross-platform secure data erasure")]
+#[command(
+    name = "scrambled",
+    about = "Open-source, cross-platform secure data erasure"
+)]
 struct Cli {
     #[command(subcommand)]
     command: Commands,
@@ -17,7 +20,7 @@ enum Commands {
     Wipe {
         /// Device path, e.g. /dev/sdb or \\.\PhysicalDrive1
         device: String,
-        #[arg(long, value_enum, default_value_t = MethodArg::NistPurge)]
+        #[arg(long, value_enum, default_value_t = MethodArg::Dod3)]
         method: MethodArg,
         /// Show what would happen without erasing anything.
         #[arg(long)]
@@ -71,7 +74,10 @@ fn main() {
 fn list_devices() -> scrambled_core::Result<()> {
     let devices = platform::enumerate_devices()?;
     for d in devices {
-        println!("{}\t{}\t{}\t{} bytes", d.path, d.model, d.serial, d.size_bytes);
+        println!(
+            "{}\t{}\t{}\t{} bytes",
+            d.path, d.model, d.serial, d.size_bytes
+        );
     }
     Ok(())
 }
@@ -82,11 +88,32 @@ fn wipe_device(
     dry_run: bool,
     force: bool,
 ) -> scrambled_core::Result<()> {
-    println!("target:  {device}");
+    let info = platform::enumerate_devices()?
+        .into_iter()
+        .find(|d| d.path == device)
+        .ok_or_else(|| scrambled_core::ScrambledError::DeviceNotFound(device.to_string()))?;
+
+    if info.is_boot_device && !force {
+        return Err(scrambled_core::ScrambledError::BootDeviceProtected);
+    }
+
+    println!("target:  {} ({}, {:?})", info.path, info.model, info.kind);
+    println!("size:    {} bytes", info.size_bytes);
     println!("method:  {method:?}");
-    println!("dry_run: {dry_run}");
-    println!("force:   {force}");
+
+    if dry_run {
+        println!("dry run - no data was touched");
+        return Ok(());
+    }
+
+    let mut dev = platform::Device::open(info.clone());
+    dev.erase(method.clone(), &mut |p| {
+        print!("\rprogress: {:>5.1}%", p * 100.0)
+    })?;
     println!();
-    println!("backend not implemented yet for this platform - see scrambled-hal");
-    Err(scrambled_core::ScrambledError::NotImplemented)
+
+    let verified = dev.verify(method.clone()).is_ok();
+    println!("verified: {verified}");
+
+    Ok(())
 }

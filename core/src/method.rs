@@ -42,12 +42,8 @@ impl WipeMethod {
     pub fn satisfies(&self) -> &'static [Standard] {
         use Standard::*;
         match self {
-            WipeMethod::SinglePassZero | WipeMethod::SinglePassRandom => {
-                &[Nist80088Clear]
-            }
-            WipeMethod::Dod3Pass | WipeMethod::Dod7Pass => {
-                &[Nist80088Clear, Dod522022M]
-            }
+            WipeMethod::SinglePassZero | WipeMethod::SinglePassRandom => &[Nist80088Clear],
+            WipeMethod::Dod3Pass | WipeMethod::Dod7Pass => &[Nist80088Clear, Dod522022M],
             WipeMethod::AtaSecureErase { .. }
             | WipeMethod::NvmeSanitize
             | WipeMethod::CryptoErase => &[Nist80088Purge, Adisa, Nato, Anssi],
