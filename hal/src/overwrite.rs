@@ -1,8 +1,10 @@
 //! Software overwrite passes (single-pass zero/random, DoD 5220.22-M,
 //! custom patterns) and their verification. Unlike the ATA/NVMe
 //! firmware-level paths, this works on any block device regardless of
-//! media (HDD/SSD/NVMe/loopback) since it's just reading and writing the
-//! device node directly.
+//! media or OS (HDD/SSD/NVMe/loopback, Linux/Windows/macOS) since it's
+//! just reading and writing the device node directly through
+//! `std::fs::File` - nothing platform-specific here, which is why this
+//! module lives at the crate root rather than under a per-OS backend.
 
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom, Write};

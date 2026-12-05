@@ -6,9 +6,12 @@
 //! restrictions on raw device access.
 
 mod nvme;
-mod overwrite;
 mod sgio;
 mod sysfs;
+
+use crate::ata;
+use crate::overwrite;
+use sgio::SgIoTransport;
 
 use std::fs::OpenOptions;
 use std::io::Read;
@@ -57,16 +60,16 @@ impl LinuxDevice {
             .read(true)
             .write(true)
             .open(&self.info.path)?;
-        let fd = file.as_raw_fd();
+        let mut transport = SgIoTransport(file.as_raw_fd());
 
-        let id = sgio::identify_device(fd)?;
-        let caps = sgio::parse_identify_capabilities(&id);
+        let id = ata::identify_device(&mut transport)?;
+        let caps = ata::parse_identify_capabilities(&id);
         if !caps.supports_ata_secure_erase {
             return Err(ScrambledError::Unsupported(
                 "drive does not report ATA Security feature set support".into(),
             ));
         }
-        if sgio::is_security_frozen(&id) {
+        if ata::is_security_frozen(&id) {
             return Err(ScrambledError::Unsupported(
                 "ATA security feature set is frozen; power-cycle the drive before retrying".into(),
             ));
@@ -77,7 +80,7 @@ impl LinuxDevice {
             ));
         }
 
-        sgio::ata_secure_erase(fd, enhanced)
+        ata::ata_secure_erase(&mut transport, enhanced)
     }
 
     fn nvme_sanitize(&self, sanact: u8) -> Result<()> {
@@ -109,8 +112,8 @@ impl BlockDevice for LinuxDevice {
                 })
             }
             DeviceKind::Hdd | DeviceKind::SataSsd => {
-                let id = sgio::identify_device(fd)?;
-                Ok(sgio::parse_identify_capabilities(&id))
+                let id = ata::identify_device(&mut SgIoTransport(fd))?;
+                Ok(ata::parse_identify_capabilities(&id))
             }
             DeviceKind::Unknown => Err(ScrambledError::Unsupported(
                 "unrecognized device kind; cannot query erase capabilities".into(),
@@ -127,9 +130,9 @@ impl BlockDevice for LinuxDevice {
                     .read(true)
                     .write(true)
                     .open(&self.info.path)?;
-                let fd = file.as_raw_fd();
-                let id = sgio::identify_device(fd)?;
-                let caps = sgio::parse_identify_capabilities(&id);
+                let mut transport = SgIoTransport(file.as_raw_fd());
+                let id = ata::identify_device(&mut transport)?;
+                let caps = ata::parse_identify_capabilities(&id);
 
                 // DCO RESTORE is a bigger hammer than HPA removal (it can
                 // reset other negotiated features too), so do it first
@@ -137,9 +140,9 @@ impl BlockDevice for LinuxDevice {
                 // can itself change the reported HPA state we'd otherwise
                 // be deciding on from stale data.
                 let (id, caps) = if caps.has_dco {
-                    sgio::dco_restore(fd)?;
-                    let id = sgio::identify_device(fd)?;
-                    let caps = sgio::parse_identify_capabilities(&id);
+                    ata::dco_restore(&mut transport)?;
+                    let id = ata::identify_device(&mut transport)?;
+                    let caps = ata::parse_identify_capabilities(&id);
                     (id, caps)
                 } else {
                     (id, caps)
@@ -148,9 +151,9 @@ impl BlockDevice for LinuxDevice {
                 if !caps.has_hpa {
                     return Ok(());
                 }
-                let lba48 = sgio::supports_lba48(&id);
-                let native_max = sgio::read_native_max_address(fd, lba48)?;
-                sgio::set_max_address(fd, lba48, native_max)
+                let lba48 = ata::supports_lba48(&id);
+                let native_max = ata::read_native_max_address(&mut transport, lba48)?;
+                ata::set_max_address(&mut transport, lba48, native_max)
             }
             DeviceKind::Unknown => Err(ScrambledError::Unsupported(
                 "unrecognized device kind".into(),

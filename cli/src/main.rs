@@ -73,6 +73,10 @@ fn main() {
 
 fn list_devices() -> scrambled_core::Result<()> {
     let devices = platform::enumerate_devices()?;
+    if devices.is_empty() {
+        eprintln!("no devices found - on Windows this almost always means the process isn't running elevated");
+        return Ok(());
+    }
     for d in devices {
         println!(
             "{}\t{}\t{}\t{} bytes",

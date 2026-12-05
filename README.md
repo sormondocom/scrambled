@@ -19,13 +19,25 @@ isn't limited to a crippled free edition.
 
 ## Status
 
-The Linux backend is real: `/sys/block` enumeration, software overwrite
-passes (zero/random/DoD 3- & 7-pass/custom) with exact verification,
-ATA Secure Erase and NVMe Sanitize/Crypto Erase over `SG_IO`/NVMe admin
-ioctls, and ATA HPA/DCO detection and removal. CI exercises the
-overwrite/verify path against a real loopback block device, not a mock.
-The Windows/macOS backends are still `NotImplemented` stubs — see
-`hal/src/{linux,windows,macos}`.
+The Linux and Windows backends are both real. Each does: enumeration
+(`/sys/block` on Linux, `IOCTL_STORAGE_QUERY_PROPERTY` on Windows),
+software overwrite passes (zero/random/DoD 3- & 7-pass/custom) with
+exact verification, ATA Secure Erase and NVMe Sanitize/Crypto Erase
+(`SG_IO`/NVMe admin ioctls on Linux, `IOCTL_ATA_PASS_THROUGH`/
+`IOCTL_STORAGE_PROTOCOL_COMMAND` on Windows), and ATA HPA/DCO detection
+and removal. The command *sequencing* for all of that ATA/NVMe logic is
+written once in `hal/src/ata.rs` and shared between the two backends -
+only the low-level "get one command to the device" step differs per
+OS. CI exercises the overwrite/verify path against a real loopback
+block device on Linux; the Windows backend's enumeration and dry-run
+path have been confirmed against real local hardware (six physical
+drives correctly identified, boot-drive protection correctly refusing
+an unforced wipe of the boot disk) but not CI-automated, since GitHub's
+Windows runners don't expose a disposable virtual disk the way Linux's
+loopback devices do.
+
+The macOS backend is still a `NotImplemented` stub — see
+`hal/src/macos`.
 
 ## Layout
 
@@ -42,8 +54,11 @@ iso/    live-boot image build scripts (not yet started)
 
 - **Linux**: most complete backend — fewest OS restrictions on raw
   ATA/NVMe passthrough.
-- **Windows**: requires elevation; the target volume must be
-  dismounted/locked before any destructive ioctl.
+- **Windows**: requires elevation for everything, including plain
+  enumeration - confirmed against real hardware, opening a
+  `\\.\PhysicalDriveN` handle fails with "Access is denied" for a
+  non-admin process even for a read-only query. The target volume must
+  also be dismounted/locked before any destructive ioctl.
 - **macOS**: System Integrity Protection blocks raw ATA/NVMe passthrough,
   so this backend wraps `diskutil secureErase`/APFS crypto-erase rather
   than issuing firmware commands directly. This is a real capability gap,
