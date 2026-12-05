@@ -1,0 +1,10 @@
+[package]
+name = "scrambled-hal"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Per-OS backends implementing scrambled-core's BlockDevice trait."
+
+[dependencies]
+scrambled-core = { path = "../core" }

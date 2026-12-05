@@ -1,0 +1,29 @@
+# Rust
+/target/
+**/target/
+Cargo.lock.bak
+
+# Editors / IDEs
+.vscode/
+.idea/
+*.swp
+
+# OS cruft
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Live-boot ISO build artifacts
+/iso/build/
+/iso/out/
+*.iso
+*.img
+
+# Local env / secrets
+.env
+*.pem
+*.key
+
+# Logs and wipe reports generated during manual testing
+/reports/
+*.log

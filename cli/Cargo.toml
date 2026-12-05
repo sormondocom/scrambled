@@ -1,0 +1,16 @@
+[package]
+name = "scrambled-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Command-line front-end for scrambled."
+
+[[bin]]
+name = "scrambled"
+path = "src/main.rs"
+
+[dependencies]
+scrambled-core = { path = "../core" }
+scrambled-hal = { path = "../hal" }
+clap = { version = "4", features = ["derive"] }

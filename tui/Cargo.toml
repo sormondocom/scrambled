@@ -1,0 +1,15 @@
+[package]
+name = "scrambled-tui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Full-screen terminal UI for the live-boot environment (DBAN-style)."
+
+[[bin]]
+name = "scrambled-tui"
+path = "src/main.rs"
+
+[dependencies]
+scrambled-core = { path = "../core" }
+scrambled-hal = { path = "../hal" }
