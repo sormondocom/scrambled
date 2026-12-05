@@ -28,13 +28,13 @@ exact verification, ATA Secure Erase and NVMe Sanitize/Crypto Erase
 and removal. The command *sequencing* for all of that ATA/NVMe logic is
 written once in `hal/src/ata.rs` and shared between the two backends -
 only the low-level "get one command to the device" step differs per
-OS. CI exercises the overwrite/verify path against a real loopback
-block device on Linux; the Windows backend's enumeration and dry-run
-path have been confirmed against real local hardware (six physical
-drives correctly identified, boot-drive protection correctly refusing
-an unforced wipe of the boot disk) but not CI-automated, since GitHub's
-Windows runners don't expose a disposable virtual disk the way Linux's
-loopback devices do.
+OS. CI exercises the overwrite/verify path against a real block
+device on both platforms: a disposable loopback device on Linux, a
+disposable VHD attached as a physical disk (via `diskpart`) on
+Windows. The Windows backend's enumeration and dry-run path have also
+been confirmed against real local hardware (six physical drives
+correctly identified, boot-drive protection correctly refusing an
+unforced wipe of the boot disk).
 
 The macOS backend is still a `NotImplemented` stub — see
 `hal/src/macos`.

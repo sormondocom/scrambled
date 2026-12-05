@@ -72,3 +72,64 @@ jobs:
       - name: Tear down the loopback device
         if: always()
         run: sudo losetup -d "$SCRAMBLED_TEST_DEVICE" || true
+
+  # Windows analogue of the job above: a disposable VHD attached as a
+  # physical disk stands in for a drive, so the Windows backend's
+  # overwrite/verify path is proven against a real block device too,
+  # not just type-checked.
+  windows-vhd-integration:
+    name: Windows HAL integration (real block device)
+    needs: build-test
+    runs-on: windows-latest
+    env:
+      SCRAMBLED_TEST_VHD: ${{ github.workspace }}\scrambled-test.vhdx
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Set up a disposable VHD as a physical disk
+        shell: pwsh
+        run: |
+          $scriptPath = "$env:RUNNER_TEMP\diskpart_create.txt"
+          @"
+          create vdisk file="$env:SCRAMBLED_TEST_VHD" maximum=64 type=expandable
+          select vdisk file="$env:SCRAMBLED_TEST_VHD"
+          attach vdisk
+          attributes disk clear readonly noerr
+          online disk noerr
+          detail vdisk
+          "@ | Set-Content -Path $scriptPath
+
+          $output = diskpart /s $scriptPath | Out-String
+          Write-Host $output
+          # Diskpart's wording for this has varied by Windows version
+          # ("Disk Number:" vs "Associated disk#:") - confirmed locally
+          # against the older phrasing, so match both.
+          if ($output -notmatch "(?:Disk Number|Associated disk#):\s*(\d+)") {
+            throw "could not determine the disk number from diskpart output"
+          }
+          $devicePath = "\\.\PhysicalDrive$($Matches[1])"
+          Write-Host "Test device: $devicePath"
+          "SCRAMBLED_TEST_DEVICE=$devicePath" | Add-Content -Path $env:GITHUB_ENV
+
+      - name: Run Windows HAL VHD tests
+        run: cargo test -p scrambled-hal --test windows_block_device -- --nocapture
+
+      - name: Exercise the real CLI binary against the VHD
+        run: |
+          cargo build -p scrambled-cli
+          .\target\debug\scrambled.exe wipe $env:SCRAMBLED_TEST_DEVICE --method zero
+          .\target\debug\scrambled.exe wipe $env:SCRAMBLED_TEST_DEVICE --method dod3
+
+      - name: Tear down the VHD
+        if: always()
+        shell: pwsh
+        run: |
+          $scriptPath = "$env:RUNNER_TEMP\diskpart_detach.txt"
+          @"
+          select vdisk file="$env:SCRAMBLED_TEST_VHD"
+          detach vdisk
+          "@ | Set-Content -Path $scriptPath
+          diskpart /s $scriptPath
+          Remove-Item -Path $env:SCRAMBLED_TEST_VHD -ErrorAction SilentlyContinue
