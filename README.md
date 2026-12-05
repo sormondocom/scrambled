@@ -22,9 +22,9 @@ isn't limited to a crippled free edition.
 The Linux backend is real: `/sys/block` enumeration, software overwrite
 passes (zero/random/DoD 3- & 7-pass/custom) with exact verification,
 ATA Secure Erase and NVMe Sanitize/Crypto Erase over `SG_IO`/NVMe admin
-ioctls, and ATA HPA detection/removal. CI exercises the overwrite/verify
-path against a real loopback block device, not a mock. DCO removal and
-the Windows/macOS backends are still `NotImplemented` stubs — see
+ioctls, and ATA HPA/DCO detection and removal. CI exercises the
+overwrite/verify path against a real loopback block device, not a mock.
+The Windows/macOS backends are still `NotImplemented` stubs — see
 `hal/src/{linux,windows,macos}`.
 
 ## Layout

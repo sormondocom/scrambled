@@ -41,6 +41,12 @@ pub const OP_SECURITY_SET_PASS: u8 = 0xf1;
 pub const OP_SECURITY_ERASE_PREPARE: u8 = 0xf3;
 pub const OP_SECURITY_ERASE_UNIT: u8 = 0xf4;
 
+/// Device Configuration Overlay - command byte is always this; the
+/// actual sub-operation goes in the Feature register (see
+/// `DCO_FEATURE_*`), per hdparm's `--dco-*` handling.
+pub const OP_DCO: u8 = 0xb1;
+const DCO_FEATURE_RESTORE: u16 = 0xc0;
+
 const ATA_STAT_ERR: u8 = 1 << 0;
 const ATA_STAT_DRQ: u8 = 1 << 3;
 
@@ -332,6 +338,24 @@ pub fn set_max_address(fd: RawFd, lba48: bool, native_max_lba: u64) -> Result<()
     Ok(())
 }
 
+/// Resets the Device Configuration Overlay to its factory-default state,
+/// removing any overlay-imposed capacity/feature restriction. This is a
+/// bigger hammer than HPA removal - per the ATA spec (and hdparm's own
+/// `--dco-restore` confirmation prompt) it can also reset other
+/// negotiated features, not just capacity - but that's acceptable
+/// immediately before a full wipe, which is the only time this tool
+/// calls it.
+pub fn dco_restore(fd: RawFd) -> Result<()> {
+    let tf = AtaTaskfile {
+        feature: DCO_FEATURE_RESTORE,
+        device: USING_LBA,
+        command: OP_DCO,
+        ..Default::default()
+    };
+    send_ata16(fd, &tf, None, false, DEFAULT_TIMEOUT_MS)?;
+    Ok(())
+}
+
 /// 512-byte SECURITY SET PASSWORD data block with an empty *user*
 /// password. ATA SECURITY ERASE UNIT requires a password to have been
 /// set first; an all-zero user password is the common default used by
@@ -477,5 +501,19 @@ mod tests {
     fn frozen_bit_is_detected() {
         let id = fixture_identify(0, 0, 1 << 3);
         assert!(is_security_frozen(&id));
+    }
+
+    #[test]
+    fn dco_restore_cdb_is_non_data_with_restore_feature() {
+        let tf = AtaTaskfile {
+            feature: DCO_FEATURE_RESTORE,
+            device: USING_LBA,
+            command: OP_DCO,
+            ..Default::default()
+        };
+        let cdb = build_ata16_cdb(&tf, None);
+        assert_eq!(cdb[3], 0); // feature high byte
+        assert_eq!(cdb[4], 0xc0); // feature low byte = RESTORE
+        assert_eq!(cdb[14], OP_DCO);
     }
 }

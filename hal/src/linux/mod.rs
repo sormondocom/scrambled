@@ -131,11 +131,20 @@ impl BlockDevice for LinuxDevice {
                 let id = sgio::identify_device(fd)?;
                 let caps = sgio::parse_identify_capabilities(&id);
 
-                if caps.has_dco {
-                    return Err(ScrambledError::Unsupported(
-                        "DCO removal isn't implemented yet; this drive reports a Device Configuration Overlay".into(),
-                    ));
-                }
+                // DCO RESTORE is a bigger hammer than HPA removal (it can
+                // reset other negotiated features too), so do it first
+                // and re-read IDENTIFY afterward - restoring the overlay
+                // can itself change the reported HPA state we'd otherwise
+                // be deciding on from stale data.
+                let (id, caps) = if caps.has_dco {
+                    sgio::dco_restore(fd)?;
+                    let id = sgio::identify_device(fd)?;
+                    let caps = sgio::parse_identify_capabilities(&id);
+                    (id, caps)
+                } else {
+                    (id, caps)
+                };
+
                 if !caps.has_hpa {
                     return Ok(());
                 }
