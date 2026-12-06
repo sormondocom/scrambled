@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 220" width="240" height="220" role="img" aria-label="scrambled logo: a retro CRT monitor showing a scrambled egg on screen">
+  <defs>
+    <linearGradient id="caseGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#e4d7b3"/>
+      <stop offset="100%" stop-color="#b7a579"/>
+    </linearGradient>
+    <radialGradient id="crtGlow" cx="40%" cy="36%" r="75%">
+      <stop offset="0%" stop-color="#262231"/>
+      <stop offset="100%" stop-color="#17151c"/>
+    </radialGradient>
+    <pattern id="scan" width="4" height="4" patternUnits="userSpaceOnUse">
+      <rect width="4" height="1" fill="#000000" opacity="0.14"/>
+    </pattern>
+  </defs>
+
+  <!-- case -->
+  <rect x="24" y="16" width="192" height="150" rx="18" fill="url(#caseGrad)"/>
+
+  <!-- bezel -->
+  <rect x="42" y="32" width="156" height="112" rx="10" fill="#b7a579"/>
+
+  <!-- screen glass -->
+  <rect x="50" y="40" width="140" height="96" rx="6" fill="url(#crtGlow)"/>
+
+  <!-- egg white -->
+  <g fill="#f5efdd">
+    <ellipse cx="108" cy="94" rx="44" ry="25"/>
+    <ellipse cx="140" cy="88" rx="36" ry="22"/>
+    <ellipse cx="92" cy="80" rx="20" ry="15"/>
+  </g>
+
+  <!-- scrambled yolk -->
+  <g fill="#eda53a">
+    <ellipse cx="118" cy="90" rx="16" ry="10"/>
+    <ellipse cx="95" cy="85" rx="9" ry="6"/>
+    <ellipse cx="142" cy="92" rx="10" ry="6"/>
+    <ellipse cx="110" cy="100" rx="7" ry="5"/>
+  </g>
+
+  <!-- fold streaks -->
+  <g stroke="#c97f1f" stroke-width="2.4" stroke-linecap="round" fill="none" opacity="0.65">
+    <path d="M100,88 Q118,80 136,90"/>
+    <path d="M104,99 Q120,105 139,96"/>
+  </g>
+
+  <!-- scanlines -->
+  <rect x="50" y="40" width="140" height="96" rx="6" fill="url(#scan)"/>
+
+  <!-- chin: knobs + power LED -->
+  <circle cx="40" cy="155" r="4" fill="#b7a579" stroke="#17151c" stroke-width="0.75"/>
+  <circle cx="52" cy="155" r="4" fill="#b7a579" stroke="#17151c" stroke-width="0.75"/>
+  <rect x="100" y="152" width="40" height="5" rx="2" fill="#b7a579" opacity="0.6"/>
+  <circle cx="190" cy="155" r="6" fill="#eda53a" opacity="0.25"/>
+  <circle cx="190" cy="155" r="3.2" fill="#eda53a"/>
+
+  <!-- neck + base -->
+  <rect x="104" y="166" width="32" height="20" fill="#b7a579"/>
+  <rect x="76" y="186" width="88" height="16" rx="8" fill="#e4d7b3"/>
+</svg>
