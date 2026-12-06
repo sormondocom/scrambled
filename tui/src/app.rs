@@ -152,11 +152,7 @@ impl App {
                     }
                 }
                 KeyCode::Char('r') => self.refresh_devices(),
-                KeyCode::Enter => {
-                    if !self.selected.is_empty() {
-                        self.enter_method_select();
-                    }
-                }
+                KeyCode::Enter if !self.selected.is_empty() => self.enter_method_select(),
                 _ => {}
             },
             Screen::MethodSelect => match key {
@@ -169,22 +165,16 @@ impl App {
                         self.method_cursor += 1;
                     }
                 }
-                KeyCode::Enter => {
-                    if !self.methods.is_empty() {
-                        self.enter_confirm();
-                    }
-                }
+                KeyCode::Enter if !self.methods.is_empty() => self.enter_confirm(),
                 _ => {}
             },
             Screen::Confirm => match key {
                 KeyCode::Char('n') | KeyCode::Esc => self.screen = Screen::MethodSelect,
-                KeyCode::Char('y') => {
-                    if self.confirm_error.is_none() {
-                        self.queue = self.selected_devices();
-                        self.current = 0;
-                        self.results.clear();
-                        self.screen = Screen::Progress;
-                    }
+                KeyCode::Char('y') if self.confirm_error.is_none() => {
+                    self.queue = self.selected_devices();
+                    self.current = 0;
+                    self.results.clear();
+                    self.screen = Screen::Progress;
                 }
                 _ => {}
             },
