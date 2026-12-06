@@ -1,7 +1,23 @@
 # scrambled
 
+[![CI](https://github.com/sormondocom/scrambled/actions/workflows/ci.yml/badge.svg)](https://github.com/sormondocom/scrambled/actions/workflows/ci.yml)
+[![Publish live ISO](https://github.com/sormondocom/scrambled/actions/workflows/publish-iso.yml/badge.svg)](https://github.com/sormondocom/scrambled/actions/workflows/publish-iso.yml)
+[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](LICENSE)
+
 Open-source, cross-platform secure data erasure — a DBAN successor that
 isn't limited to a crippled free edition.
+
+> ### 📀 [Download the live-boot ISO](https://github.com/sormondocom/scrambled/releases/download/live-iso/scrambled.iso)
+>
+> Always the latest automatic build — rebuilt on every push to `main`
+> and weekly, and never published unless it just passed a real QEMU
+> boot test (badge above). Boot it to wipe a disk your running OS
+> can't touch, including its own boot disk.
+>
+> [`.sha256`](https://github.com/sormondocom/scrambled/releases/download/live-iso/scrambled.iso.sha256) ·
+> [release page](https://github.com/sormondocom/scrambled/releases/tag/live-iso) ·
+> [build it yourself](docs/USAGE.md#bootable-media-wiping-the-disk-youre-running-from) ·
+> this is a rolling link, not a versioned release
 
 ## Goals
 
@@ -266,18 +282,8 @@ for what that's for and how to use it. CI builds it and boots it for
 real in QEMU, grepping the serial console for our own `/etc/motd` text
 as proof the overlay actually landed on the live system and it
 reached a usable root shell - not just that the ISO tool exited 0.
-
-**Don't want to build it yourself?** Grab the latest automatically
-built ISO directly — rebuilt on every push to `main` and weekly (so it
-stays current with upstream Alpine security updates even when this
-repo's own code hasn't changed):
-
-[**Download scrambled.iso**](https://github.com/sormondocom/scrambled/releases/download/live-iso/scrambled.iso)
-([`.sha256`](https://github.com/sormondocom/scrambled/releases/download/live-iso/scrambled.iso.sha256),
-[release page](https://github.com/sormondocom/scrambled/releases/tag/live-iso))
-
-This is a rolling link, not a versioned release — it always points at
-whatever was most recently built, not a fixed snapshot.
+See the download link at the top of this page to grab a prebuilt copy
+instead of building it yourself.
 
 ## Documentation
 
