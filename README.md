@@ -257,6 +257,23 @@ on the main thread today (the progress callback redraws directly), so
 there's no mid-erase cancellation yet; a reasonable follow-up, not
 needed for a working first version.
 
+The live-boot ISO (`iso/build.sh`) is real too: it takes the official,
+Alpine-signed "standard" ISO as-is (no kernel/initramfs rebuild) and
+overlays scrambled's own static binaries via an `apkovl` - the same
+mechanism Alpine's own local-config/live-persistence feature uses.
+See [Usage](docs/USAGE.md#bootable-media-wiping-the-disk-youre-running-from)
+for what that's for and how to use it. CI builds it and boots it for
+real in QEMU, grepping the serial console for our own `/etc/motd` text
+as proof the overlay actually landed on the live system and it
+reached a usable root shell - not just that the ISO tool exited 0.
+
+## Documentation
+
+- [docs/USAGE.md](docs/USAGE.md) — walkthroughs for common scenarios
+  (wiping a drive before resale, batch-wiping several drives, wiping
+  the disk you're currently booted from, troubleshooting) with real
+  example output.
+
 ## Layout
 
 ```
@@ -265,7 +282,8 @@ core/   platform-agnostic engine: device model, wipe methods, job
 hal/    per-OS backends implementing core's BlockDevice trait
 cli/    command-line front-end
 tui/    full-screen UI (DBAN-style), built on ratatui
-iso/    live-boot image build scripts (not yet started)
+iso/    live-boot ISO build script (Alpine + an apkovl overlay)
+docs/   usage walkthroughs, see docs/USAGE.md
 ```
 
 ## License

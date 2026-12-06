@@ -178,3 +178,62 @@ jobs:
         run: |
           [ -n "$SCRAMBLED_TEST_DEVICE" ] && hdiutil detach "$SCRAMBLED_TEST_DEVICE" || true
           rm -f "$SCRAMBLED_TEST_DMG"
+
+  # Builds the live-boot ISO (iso/build.sh) and boots it for real in
+  # QEMU to confirm the apkovl overlay actually lands on the live
+  # system, not just that xorriso exited 0. Grepping the serial
+  # console log for our own /etc/motd text only succeeds if Alpine's
+  # boot process found our *.apkovl.tar.gz, unpacked it, reached a
+  # root shell, and displayed the motd there - which only happens on
+  # an actual login, so this also confirms the live environment
+  # reaches a usable login prompt, not just "the kernel started".
+  iso-build:
+    name: Build and boot-test the live ISO
+    needs: build-test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-linux-musl
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install build and boot-test tools
+        run: sudo apt-get update && sudo apt-get install -y xorriso musl-tools qemu-system-x86
+
+      - name: Build the live ISO
+        run: bash iso/build.sh
+
+      - name: Boot-test the ISO in QEMU
+        run: |
+          kvm_args=()
+          if [ -w /dev/kvm ]; then
+            kvm_args=(-enable-kvm -cpu host)
+          else
+            echo "no usable /dev/kvm, falling back to software emulation (slower)"
+          fi
+          timeout 150 qemu-system-x86_64 \
+            "${kvm_args[@]}" \
+            -m 1024 \
+            -cdrom iso/build/scrambled.iso \
+            -boot d \
+            -nographic \
+            > boot.log 2>&1 || true
+
+          echo "=== serial console output ==="
+          cat boot.log
+          echo "=============================="
+
+          grep -q "scrambled -- open-source" boot.log || {
+            echo "did not see our apkovl's /etc/motd in the boot log - the overlay was not applied, or the live system never reached a login prompt"
+            exit 1
+          }
+
+      - name: Upload the ISO
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: scrambled-live.iso
+          path: iso/build/scrambled.iso
+          if-no-files-found: ignore
+          retention-days: 7
