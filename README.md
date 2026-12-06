@@ -1,6 +1,4 @@
-<p align="center"><img src="assets/logo.svg" width="120" alt="scrambled logo: a retro CRT monitor showing a scrambled egg on screen"></p>
-
-# scrambled
+# scrambled <img src="assets/logo.svg" width="48" align="right" alt="scrambled logo: a retro CRT monitor showing a scrambled egg on screen">
 
 [![CI](https://github.com/sormondocom/scrambled/actions/workflows/ci.yml/badge.svg)](https://github.com/sormondocom/scrambled/actions/workflows/ci.yml)
 [![Publish live ISO](https://github.com/sormondocom/scrambled/actions/workflows/publish-iso.yml/badge.svg)](https://github.com/sormondocom/scrambled/actions/workflows/publish-iso.yml)
