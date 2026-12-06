@@ -3,8 +3,9 @@
 //! firmware-level paths, this works on any block device regardless of
 //! media or OS (HDD/SSD/NVMe/loopback, Linux/Windows/macOS) since it's
 //! just reading and writing the device node directly through
-//! `std::fs::File` - nothing platform-specific here, which is why this
-//! module lives at the crate root rather than under a per-OS backend.
+//! `std::fs::File` - almost nothing platform-specific here, which is
+//! why this module lives at the crate root rather than under a per-OS
+//! backend. The one exception is durably flushing a pass (see `sync`).
 
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom, Write};
@@ -128,9 +129,34 @@ pub fn run(
             progress((done as f64 / total_work as f64) as f32);
         }
         file.flush()?;
-        file.sync_all()?;
+        sync(file)?;
     }
     Ok(())
+}
+
+/// Durably flush a pass to the device. On Unix this calls `fsync(2)`
+/// directly rather than `File::sync_all`, because on macOS
+/// `sync_all` tries `fcntl(F_FULLFSYNC)` first - a stronger guarantee
+/// real rotational disks benefit from, but one that not every raw
+/// device honors. Confirmed the hard way: an `hdiutil`-attached disk
+/// image rejects it outright with `ENOTTY` ("Inappropriate ioctl for
+/// device"), which took down the whole erase. Plain `fsync` is the
+/// same primitive this module already relies on via `File::sync_all`
+/// on Linux, so this isn't a weaker guarantee there - only macOS's
+/// stronger-when-available path is affected.
+#[cfg(unix)]
+fn sync(file: &File) -> Result<()> {
+    use std::os::unix::io::AsRawFd;
+    let ret = unsafe { libc::fsync(file.as_raw_fd()) };
+    if ret != 0 {
+        return Err(ScrambledError::Io(std::io::Error::last_os_error()));
+    }
+    Ok(())
+}
+
+#[cfg(not(unix))]
+fn sync(file: &File) -> Result<()> {
+    file.sync_all().map_err(ScrambledError::Io)
 }
 
 const SAMPLE_LEN: u64 = 64 * 1024;
