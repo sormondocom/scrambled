@@ -152,8 +152,14 @@ jobs:
 
       - name: Set up a disposable disk image as a physical disk
         run: |
-          hdiutil create -size 64m -type UDIF -layout NONE -fs none \
-            -volname ScrambledTest -quiet "$SCRAMBLED_TEST_DMG"
+          # -fs is deliberately omitted: per hdiutil's own man page, "none"
+          # isn't a valid filesystem value, and omitting -fs entirely while
+          # giving -layout is what actually produces a raw, filesystem-less
+          # image (confirmed only now, in CI, after this exact combination
+          # failed on the first attempt - no Mac was available to check
+          # beforehand). -volname is dropped too since there's no
+          # filesystem for it to name.
+          hdiutil create -size 64m -type UDIF -layout NONE -quiet "$SCRAMBLED_TEST_DMG"
           dev=$(hdiutil attach -nomount "$SCRAMBLED_TEST_DMG" | awk 'NR==1 {print $1}')
           echo "Test device: $dev"
           echo "SCRAMBLED_TEST_DEVICE=$dev" >> "$GITHUB_ENV"
