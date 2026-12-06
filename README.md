@@ -267,6 +267,18 @@ real in QEMU, grepping the serial console for our own `/etc/motd` text
 as proof the overlay actually landed on the live system and it
 reached a usable root shell - not just that the ISO tool exited 0.
 
+**Don't want to build it yourself?** Grab the latest automatically
+built ISO directly — rebuilt on every push to `main` and weekly (so it
+stays current with upstream Alpine security updates even when this
+repo's own code hasn't changed):
+
+[**Download scrambled.iso**](https://github.com/sormondocom/scrambled/releases/download/live-iso/scrambled.iso)
+([`.sha256`](https://github.com/sormondocom/scrambled/releases/download/live-iso/scrambled.iso.sha256),
+[release page](https://github.com/sormondocom/scrambled/releases/tag/live-iso))
+
+This is a rolling link, not a versioned release — it always points at
+whatever was most recently built, not a fixed snapshot.
+
 ## Documentation
 
 - [docs/USAGE.md](docs/USAGE.md) — walkthroughs for common scenarios

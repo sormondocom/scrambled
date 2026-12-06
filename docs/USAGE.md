@@ -140,16 +140,24 @@ mounted — both front-ends refuse this on purpose (see
 including its boot disk, before resale or disposal, boot *something
 else* first.
 
-**1. Build the live ISO** (Linux only, needs `xorriso`, `musl-tools`,
-and a Rust toolchain with the `x86_64-unknown-linux-musl` target):
+**1. Get the ISO.** Either download the latest automatically built one
+(rebuilt on every push to `main` and weekly):
+
+```
+https://github.com/sormondocom/scrambled/releases/download/live-iso/scrambled.iso
+```
+
+...or build it yourself (Linux only, needs `xorriso`, `musl-tools`, and
+a Rust toolchain with the `x86_64-unknown-linux-musl` target):
 
 ```sh
 bash iso/build.sh
 ```
 
-This downloads the official Alpine Linux "standard" ISO, builds static
-`scrambled`/`scrambled-tui` binaries, and overlays them onto it. Output
-lands at `iso/build/scrambled.iso`.
+Either way, this downloads/overlays scrambled's own static
+`scrambled`/`scrambled-tui` binaries onto the official Alpine Linux
+"standard" ISO. The build script's output lands at
+`iso/build/scrambled.iso`.
 
 **2. Write it to a USB drive:**
 

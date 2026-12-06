@@ -1,0 +1,67 @@
+name: Publish live ISO
+
+# Keeps one rolling GitHub Release ("live-iso") pointing at an
+# always-current build of the live-boot ISO, so there's a stable
+# direct-download URL instead of only a 7-day CI artifact:
+#
+#   https://github.com/<owner>/<repo>/releases/download/live-iso/scrambled.iso
+#
+# Triggers:
+# - push to main: keeps the download in sync with this repo's own
+#   changes.
+# - weekly schedule: keeps it in sync with upstream Alpine security
+#   updates even when this repo's own code hasn't changed.
+# - workflow_dispatch: manual rebuild on demand.
+#
+# Reuses build-iso.yml (build + boot-test in QEMU) rather than
+# publishing anything that hasn't just been confirmed to actually
+# boot.
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 6 * * 1" # Monday 06:00 UTC
+  workflow_dispatch:
+
+jobs:
+  build:
+    uses: ./.github/workflows/build-iso.yml
+
+  publish:
+    name: Publish to the rolling release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download the built ISO
+        uses: actions/download-artifact@v4
+        with:
+          name: scrambled-live-iso
+          path: dist
+
+      - name: Publish (or update) the rolling release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          sha256sum dist/scrambled.iso > dist/scrambled.iso.sha256
+
+          tag=live-iso
+          built="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          notes="Automatically rebuilt from commit \`${{ github.sha }}\` on $built.
+
+          This is the official Alpine Linux \"standard\" live ISO with scrambled's CLI/TUI overlaid on top via an apkovl - boot it to wipe a disk your running OS can't touch, including its own boot disk. See [docs/USAGE.md](https://github.com/${{ github.repository }}/blob/main/docs/USAGE.md#bootable-media-wiping-the-disk-youre-running-from) for how to use it.
+
+          This release is a rolling pointer, not a version: re-downloading later gets you whatever was most recently built, not a fixed snapshot. Rebuilt on every push to main and weekly, so it stays current with upstream Alpine security updates even when this repo's own code hasn't changed."
+
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" dist/scrambled.iso dist/scrambled.iso.sha256 --clobber
+            gh release edit "$tag" --notes "$notes"
+          else
+            gh release create "$tag" dist/scrambled.iso dist/scrambled.iso.sha256 \
+              --title "scrambled live ISO (always the latest build)" \
+              --notes "$notes"
+          fi

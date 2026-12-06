@@ -179,88 +179,10 @@ jobs:
           [ -n "$SCRAMBLED_TEST_DEVICE" ] && hdiutil detach "$SCRAMBLED_TEST_DEVICE" || true
           rm -f "$SCRAMBLED_TEST_DMG"
 
-  # Builds the live-boot ISO (iso/build.sh) and boots it for real in
-  # QEMU to confirm the apkovl overlay actually lands on the live
-  # system, not just that xorriso exited 0. Grepping the serial
-  # console log for our own /etc/motd text only succeeds if Alpine's
-  # boot process found our *.apkovl.tar.gz, unpacked it, reached a
-  # root shell, and displayed the motd there - which only happens on
-  # an actual login, so this also confirms the live environment
-  # reaches a usable login prompt, not just "the kernel started".
+  # Build + boot-test (see build-iso.yml) on every push/PR, for
+  # correctness. publish-iso.yml reuses the same workflow to actually
+  # publish the ISO on a schedule and on push to main.
   iso-build:
     name: Build and boot-test the live ISO
     needs: build-test
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: x86_64-unknown-linux-musl
-      - uses: Swatinem/rust-cache@v2
-
-      - name: Install build and boot-test tools
-        run: sudo apt-get update && sudo apt-get install -y xorriso musl-tools qemu-system-x86
-
-      - name: Build the live ISO
-        run: bash iso/build.sh
-
-      - name: Boot-test the ISO in QEMU
-        run: |
-          # /dev/kvm is often present on GH's Linux runners but
-          # restricted to the "kvm" group, which the default runner
-          # user isn't in - confirmed directly: the first real run of
-          # this job logged "no usable /dev/kvm" and had to fall back
-          # to software emulation. A world-writable chmod on an
-          # ephemeral CI VM is low-risk and worth trying before giving
-          # up on acceleration.
-          if [ -e /dev/kvm ]; then
-            sudo chmod 666 /dev/kvm || true
-          fi
-
-          kvm_args=()
-          boot_wait=170
-          if [ -w /dev/kvm ]; then
-            kvm_args=(-enable-kvm -cpu host)
-            boot_wait=20
-            echo "using KVM acceleration"
-          else
-            echo "no usable /dev/kvm, falling back to software emulation (boot will be slow)"
-          fi
-
-          # Alpine's live media doesn't auto-login - confirmed directly:
-          # the first real run of this job reached a "(none) login:"
-          # prompt and sat there until the timeout killed it. Its root
-          # account has no password set, so typing "root" logs straight
-          # in; that triggers /etc/profile's motd display, which is what
-          # the grep below is actually checking for.
-          (
-            sleep "$boot_wait"
-            echo root
-            sleep 10
-            echo "cat /etc/motd"
-            sleep 3
-          ) | timeout 240 qemu-system-x86_64 \
-            "${kvm_args[@]}" \
-            -m 1024 \
-            -cdrom iso/build/scrambled.iso \
-            -boot d \
-            -nographic \
-            > boot.log 2>&1 || true
-
-          echo "=== serial console output ==="
-          cat boot.log
-          echo "=============================="
-
-          grep -q "scrambled -- open-source" boot.log || {
-            echo "did not see our apkovl's /etc/motd in the boot log - the overlay was not applied, login didn't succeed, or the live system never reached a login prompt in time"
-            exit 1
-          }
-
-      - name: Upload the ISO
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: scrambled-live.iso
-          path: iso/build/scrambled.iso
-          if-no-files-found: ignore
-          retention-days: 7
+    uses: ./.github/workflows/build-iso.yml
