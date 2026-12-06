@@ -207,41 +207,55 @@ only. See [Goals](#goals).
   `\\.\PhysicalDriveN` handle fails with "Access is denied" for a
   non-admin process even for a read-only query. The target volume must
   also be dismounted/locked before any destructive ioctl.
-- **macOS**: shelved for now. System Integrity Protection blocks raw
-  ATA/NVMe passthrough, so a real backend here would need to wrap
-  `diskutil secureErase`/APFS crypto-erase rather than issuing firmware
-  commands directly — a real capability gap, not a bug, whenever this
-  gets picked back up.
+- **macOS**: System Integrity Protection blocks raw ATA/NVMe
+  passthrough, so there's no firmware-level Purge path here —
+  `AtaSecureErase`/`NvmeSanitize`/`CryptoErase` all return a clear
+  "unsupported" error rather than silently downgrading to a weaker
+  method. `diskutil secureErase`, which could otherwise have stood in
+  for it, was deprecated in Catalina ("no longer considered safe", per
+  Apple's own man page) and removed entirely in Ventura, so this
+  backend doesn't call it. Software overwrite is real: enumeration and
+  capability queries go through `diskutil -plist`, and erase/verify
+  operate on the raw device node (`/dev/rdiskN`), same as Linux/Windows.
+  Serial numbers are left blank — `diskutil info`'s standard dict
+  doesn't reliably expose one for every bus type, and guessing at a key
+  that might not exist seemed worse than an honest blank.
 
 ---
 
 ## Status
 
-The Linux and Windows backends are both real. Each does: enumeration
-(`/sys/block` on Linux, `IOCTL_STORAGE_QUERY_PROPERTY` on Windows),
-software overwrite passes (zero/random/DoD 3- & 7-pass/custom) with
-exact verification, ATA Secure Erase and NVMe Sanitize/Crypto Erase
-(`SG_IO`/NVMe admin ioctls on Linux, `IOCTL_ATA_PASS_THROUGH`/
-`IOCTL_STORAGE_PROTOCOL_COMMAND` on Windows), and ATA HPA/DCO detection
-and removal. The command *sequencing* for all of that ATA/NVMe logic is
-written once in `hal/src/ata.rs` and shared between the two backends -
-only the low-level "get one command to the device" step differs per
-OS. CI exercises the overwrite/verify path against a real block
-device on both platforms: a disposable loopback device on Linux, a
+All three backends are real. Each does enumeration and software
+overwrite passes (zero/random/DoD 3- & 7-pass/custom) with exact
+verification:
+
+| | Linux | Windows | macOS |
+|---|---|---|---|
+| Enumeration | `/sys/block` | `IOCTL_STORAGE_QUERY_PROPERTY` | `diskutil -plist` |
+| Overwrite erase/verify | raw block device | raw block device | `/dev/rdiskN` |
+| ATA Secure Erase, NVMe Sanitize/Crypto Erase | `SG_IO`/NVMe admin ioctls | `IOCTL_ATA_PASS_THROUGH`/`IOCTL_STORAGE_PROTOCOL_COMMAND` | not available (SIP; see [Platform notes](#platform-notes)) |
+| ATA HPA/DCO removal | ✓ | ✓ | n/a |
+
+The command *sequencing* for Linux/Windows's ATA/NVMe logic is written
+once in `hal/src/ata.rs` and shared between the two backends — only
+the low-level "get one command to the device" step differs per OS.
+
+CI exercises the overwrite/verify path against a real block device on
+all three platforms: a disposable loopback device on Linux, a
 disposable VHD attached as a physical disk (via `diskpart`) on
-Windows. The Windows backend's enumeration and dry-run path have also
-been confirmed against real local hardware (six physical drives
-correctly identified, boot-drive protection correctly refusing an
-unforced wipe of the boot disk).
+Windows, a disposable disk image attached via `hdiutil` on macOS. The
+Windows backend's enumeration and dry-run path have also been
+confirmed against real local hardware (six physical drives correctly
+identified, boot-drive protection correctly refusing an unforced wipe
+of the boot disk) — the macOS backend hasn't had that kind of by-hand
+confirmation, since no Mac was available while building it; its first
+real execution of any kind is the CI job above.
 
 The TUI (`tui/`) is a working first version — see
 [TUI reference](#tui-reference) above. Processing runs synchronously
 on the main thread today (the progress callback redraws directly), so
 there's no mid-erase cancellation yet; a reasonable follow-up, not
 needed for a working first version.
-
-The macOS backend is shelved for now — still a `NotImplemented` stub,
-see `hal/src/macos`.
 
 ## Layout
 

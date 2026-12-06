@@ -20,3 +20,6 @@ windows-sys = { version = "0.61", features = [
     "Win32_System_IO",
     "Win32_System_Ioctl",
 ] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+plist = "1"

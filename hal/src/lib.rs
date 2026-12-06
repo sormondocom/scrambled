@@ -2,15 +2,14 @@
 //! and an `enumerate_devices()` function; exactly one is compiled in for
 //! the target platform.
 
-// Both of these are shared by whichever backends actually consume them
-// (currently Linux and Windows) and gated out everywhere else, so an
-// unimplemented backend like macOS's current stub doesn't trip
-// dead-code lints for functions nothing on that platform calls yet.
+// Gated to the backends that actually consume them, so a platform
+// with no consumer doesn't trip dead-code lints for functions nothing
+// calls yet.
 
 /// Software overwrite passes and verification - pure `std::fs::File`
 /// I/O, so shared unchanged by every OS backend rather than duplicated
 /// per platform.
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 mod overwrite;
 
 /// ATA command set and sequencing (IDENTIFY, HPA removal, DCO restore,

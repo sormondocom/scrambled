@@ -133,3 +133,42 @@ jobs:
           "@ | Set-Content -Path $scriptPath
           diskpart /s $scriptPath
           Remove-Item -Path $env:SCRAMBLED_TEST_VHD -ErrorAction SilentlyContinue
+
+  # macOS analogue of the two jobs above: a disposable disk image
+  # attached via hdiutil stands in for a drive. Unlike the Linux/
+  # Windows versions, this one was never run against anything real
+  # before landing here - there's no Mac available to validate it on
+  # first, so this job doubles as that first real signal.
+  macos-hdiutil-integration:
+    name: macOS HAL integration (real block device)
+    needs: build-test
+    runs-on: macos-latest
+    env:
+      SCRAMBLED_TEST_DMG: ${{ github.workspace }}/scrambled-test.dmg
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Set up a disposable disk image as a physical disk
+        run: |
+          hdiutil create -size 64m -type UDIF -layout NONE -fs none \
+            -volname ScrambledTest -quiet "$SCRAMBLED_TEST_DMG"
+          dev=$(hdiutil attach -nomount "$SCRAMBLED_TEST_DMG" | awk 'NR==1 {print $1}')
+          echo "Test device: $dev"
+          echo "SCRAMBLED_TEST_DEVICE=$dev" >> "$GITHUB_ENV"
+
+      - name: Run macOS HAL integration tests
+        run: cargo test -p scrambled-hal --test macos_block_device -- --nocapture
+
+      - name: Exercise the real CLI binary against the disk image
+        run: |
+          cargo build -p scrambled-cli
+          ./target/debug/scrambled wipe "$SCRAMBLED_TEST_DEVICE" --method zero
+          ./target/debug/scrambled wipe "$SCRAMBLED_TEST_DEVICE" --method dod3
+
+      - name: Tear down the disk image
+        if: always()
+        run: |
+          [ -n "$SCRAMBLED_TEST_DEVICE" ] && hdiutil detach "$SCRAMBLED_TEST_DEVICE" || true
+          rm -f "$SCRAMBLED_TEST_DMG"
