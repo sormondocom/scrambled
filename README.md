@@ -36,8 +36,19 @@ been confirmed against real local hardware (six physical drives
 correctly identified, boot-drive protection correctly refusing an
 unforced wipe of the boot disk).
 
-The macOS backend is still a `NotImplemented` stub — see
-`hal/src/macos`.
+The macOS backend is shelved for now - still a `NotImplemented` stub,
+see `hal/src/macos`.
+
+The TUI (`tui/`) is a working first version: a DBAN-style flow built on
+ratatui - select one or more devices (checkbox list), pick a method
+(software overwrite passes always offered; ATA Secure Erase/NVMe
+Sanitize/Crypto Erase offered only when *every* selected device's
+queried capabilities support it), confirm (boot device always
+refused, no override), watch a live progress bar, see a per-device
+result summary. Processing is synchronous today - the progress
+callback redraws directly, so there's no background thread/channel
+yet, which means no mid-erase cancellation. A reasonable follow-up,
+not needed for a working first version.
 
 ## Layout
 
@@ -46,7 +57,7 @@ core/   platform-agnostic engine: device model, wipe methods, job
         scheduling, verification, reporting
 hal/    per-OS backends implementing core's BlockDevice trait
 cli/    command-line front-end
-tui/    full-screen UI for the live-boot ISO (DBAN-style), not yet built
+tui/    full-screen UI (DBAN-style), built on ratatui
 iso/    live-boot image build scripts (not yet started)
 ```
 

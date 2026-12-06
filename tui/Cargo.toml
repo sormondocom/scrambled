@@ -13,3 +13,5 @@ path = "src/main.rs"
 [dependencies]
 scrambled-core = { path = "../core" }
 scrambled-hal = { path = "../hal" }
+ratatui = "0.29"
+crossterm = "0.28"
