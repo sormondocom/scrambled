@@ -111,6 +111,7 @@ fn wipe_device(
     }
 
     let mut dev = platform::Device::open(info.clone());
+    let _ = dev.unhide_full_capacity(); // best-effort; many devices have nothing to unhide
     dev.erase(method.clone(), &mut |p| {
         print!("\rprogress: {:>5.1}%", p * 100.0)
     })?;

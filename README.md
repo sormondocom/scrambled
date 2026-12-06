@@ -17,6 +17,204 @@ isn't limited to a crippled free edition.
   claim of formal certification.
 - No signed reports, licensing, or paywalled tiers. Free for anyone.
 
+---
+
+## Quickstart
+
+> ⚠️ **This tool permanently destroys data.** `scrambled wipe` and the
+> TUI's erase step are irreversible by design — that's the entire
+> point of the project. Always run `--dry-run` (CLI) first, or just
+> read the Confirm screen carefully (TUI), before pointing it at a
+> real device. There is no undo.
+
+### 1. Build
+
+Requires a Rust toolchain ([rustup.rs](https://rustup.rs)) — no other
+prerequisites on Linux or Windows.
+
+```sh
+cargo build --release --workspace
+```
+
+Binaries land in `target/release/`: `scrambled` (CLI) and
+`scrambled-tui` (TUI).
+
+### 2. List devices
+
+Both backends need to run elevated for anything beyond this step; on
+Windows, elevation is required even just to list devices (see
+[Platform notes](#platform-notes)).
+
+```sh
+# Linux
+sudo ./target/release/scrambled list
+
+# Windows (Administrator PowerShell/cmd)
+.\target\release\scrambled.exe list
+```
+
+```
+/dev/sdb        Samsung SSD 870 EVO    S6PNNF0R123456     500107862016 bytes
+```
+
+Tab-separated: path, model, serial, size in bytes. Copy the exact
+`path` for the next step — that's what `wipe` expects.
+
+### 3. Dry-run before trusting it with anything real
+
+```sh
+sudo ./target/release/scrambled wipe /dev/sdb --method dod3 --dry-run
+```
+
+Prints the target, size, and chosen method, then exits. No data is
+touched.
+
+### 4. Erase for real (irreversible)
+
+```sh
+sudo ./target/release/scrambled wipe /dev/sdb --method dod3
+```
+
+Shows a live progress percentage, then reads back samples to verify
+the wipe took effect and reports `verified: true`/`false`.
+
+### 5. Or drive it from the full-screen TUI
+
+```sh
+sudo ./target/release/scrambled-tui
+```
+
+Same safety model as the CLI, plus multi-device batches and
+capability-aware method selection — see [TUI reference](#tui-reference)
+below.
+
+---
+
+## CLI reference
+
+### `scrambled list`
+
+Lists every storage device scrambled can see. Prints a hint instead of
+a silently empty list when nothing is found (almost always a missing
+`sudo`/elevation).
+
+### `scrambled wipe <device> [--method <method>] [--dry-run] [--force]`
+
+| Flag | Meaning |
+|---|---|
+| `<device>` | Exact path from `scrambled list`, e.g. `/dev/sdb` or `\\.\PhysicalDrive1`. |
+| `--method <m>` | `zero`, `random`, `dod3` (default), `dod7`, or `nist-purge`. See below. |
+| `--dry-run` | Print the plan; touch nothing. |
+| `--force` | Required to target the device scrambled thinks is the active boot disk. Without it, that's refused outright — see [Safety model](#safety-model). |
+
+Method values:
+
+| Value | Maps to | Notes |
+|---|---|---|
+| `zero` | Single pass, all-zero | NIST 800-88 Clear |
+| `random` | Single pass, random | NIST 800-88 Clear |
+| `dod3` | DoD 5220.22-M, 3-pass | NIST 800-88 Clear + DoD 5220.22-M |
+| `dod7` | DoD 5220.22-M ECE, 7-pass | NIST 800-88 Clear + DoD 5220.22-M |
+| `nist-purge` | NVMe Sanitize (Block Erase) | **Only works on an NVMe device** — see note below |
+
+The `--method` set is intentionally small and fixed, which is where
+`nist-purge` is a known simplification: it always maps to NVMe
+Sanitize regardless of what the target device actually is, so it'll
+simply fail on anything that isn't NVMe. The CLI doesn't yet query a
+device's real capabilities before offering methods for it — the TUI
+does (next section). ATA Secure Erase and NVMe Crypto Erase aren't
+exposed via the CLI's `--method` flag at all yet.
+
+Before erasing, `wipe` also makes a best-effort attempt to remove any
+HPA/DCO hidden area on the device (silently skipped if there's nothing
+to remove, or if the device doesn't support the ATA commands involved
+— e.g. NVMe, which has no HPA/DCO concept).
+
+---
+
+## TUI reference
+
+Screen flow: **Device List → Method Select → Confirm → Progress → Result**.
+
+| Screen | Keys |
+|---|---|
+| Device List | `space` toggle select · `↑`/`↓`/`j`/`k` move · `enter` next (needs ≥1 selected) · `r` refresh · `q`/`esc` quit |
+| Method Select | `↑`/`↓`/`j`/`k` move · `enter` next · `q`/`esc` back |
+| Confirm | `y` **ERASE** · `n`/`esc` back |
+| Progress | none — runs to completion, no mid-erase cancellation yet |
+| Result | any other key → back to Device List · `q`/`esc` quit |
+
+Unlike the CLI, the TUI queries every selected device's actual erase
+capabilities before showing the method list: a firmware method (ATA
+Secure Erase, NVMe Sanitize, Crypto Erase) is only offered when *all*
+currently-selected devices report support for it. Select devices of
+mixed capability and you'll only see the software overwrite passes,
+which always work regardless of media.
+
+You can select and erase multiple devices in one run — they're
+processed one at a time, in order. If one device fails, that failure
+is recorded and the rest of the queue still runs; nothing in the batch
+is skipped because an earlier device had a problem.
+
+---
+
+## Safety model
+
+- **Boot-device protection.** Both front-ends refuse to target the
+  device scrambled thinks is backing the running OS
+  (`DeviceInfo::is_boot_device`). The CLI has `--force` as a deliberate
+  power-user escape hatch; the TUI has no override by design — it's
+  meant to be the guided, harder-to-misuse path.
+- **Dry-run first.** `--dry-run` never opens the device for writing.
+  Use it to confirm you've got the right path before doing anything
+  irreversible.
+- **Verification.** For software overwrite methods, `verified: true`
+  means scrambled read back samples from the device and they exactly
+  match what the chosen pattern should have left behind (including for
+  random patterns — see `hal/src/overwrite.rs`). For firmware Purge
+  methods (ATA Secure Erase, NVMe Sanitize/Crypto Erase), verification
+  only confirms the device is still responsive to reads; NIST 800-88
+  treats Purge as trusted via the device's own attestation, not
+  something re-checked from the outside.
+- **Partial failure doesn't hide.** If a wipe or verify step fails,
+  that's reported as `false`/an error, never silently treated as
+  success.
+
+---
+
+## Standards mapping
+
+| Method | NIST 800-88 | DoD 5220.22-M | ADISA / NATO / ANSSI |
+|---|---|---|---|
+| Zero / Random (single pass) | Clear | — | — |
+| DoD 3-/7-pass | Clear | ✓ | — |
+| ATA Secure Erase | Purge | — | technical equivalent* |
+| NVMe Sanitize / Crypto Erase | Purge | — | technical equivalent* |
+
+\* ADISA, NATO and ANSSI gate *formal* certification on an audited
+product list, not just the algorithm used. Nothing here is formally
+certified by any of them — this table describes technical equivalence
+only. See [Goals](#goals).
+
+---
+
+## Platform notes
+
+- **Linux**: most complete backend — fewest OS restrictions on raw
+  ATA/NVMe passthrough.
+- **Windows**: requires elevation for everything, including plain
+  enumeration — confirmed against real hardware, opening a
+  `\\.\PhysicalDriveN` handle fails with "Access is denied" for a
+  non-admin process even for a read-only query. The target volume must
+  also be dismounted/locked before any destructive ioctl.
+- **macOS**: shelved for now. System Integrity Protection blocks raw
+  ATA/NVMe passthrough, so a real backend here would need to wrap
+  `diskutil secureErase`/APFS crypto-erase rather than issuing firmware
+  commands directly — a real capability gap, not a bug, whenever this
+  gets picked back up.
+
+---
+
 ## Status
 
 The Linux and Windows backends are both real. Each does: enumeration
@@ -36,19 +234,14 @@ been confirmed against real local hardware (six physical drives
 correctly identified, boot-drive protection correctly refusing an
 unforced wipe of the boot disk).
 
-The macOS backend is shelved for now - still a `NotImplemented` stub,
-see `hal/src/macos`.
+The TUI (`tui/`) is a working first version — see
+[TUI reference](#tui-reference) above. Processing runs synchronously
+on the main thread today (the progress callback redraws directly), so
+there's no mid-erase cancellation yet; a reasonable follow-up, not
+needed for a working first version.
 
-The TUI (`tui/`) is a working first version: a DBAN-style flow built on
-ratatui - select one or more devices (checkbox list), pick a method
-(software overwrite passes always offered; ATA Secure Erase/NVMe
-Sanitize/Crypto Erase offered only when *every* selected device's
-queried capabilities support it), confirm (boot device always
-refused, no override), watch a live progress bar, see a per-device
-result summary. Processing is synchronous today - the progress
-callback redraws directly, so there's no background thread/channel
-yet, which means no mid-erase cancellation. A reasonable follow-up,
-not needed for a working first version.
+The macOS backend is shelved for now — still a `NotImplemented` stub,
+see `hal/src/macos`.
 
 ## Layout
 
@@ -59,26 +252,6 @@ hal/    per-OS backends implementing core's BlockDevice trait
 cli/    command-line front-end
 tui/    full-screen UI (DBAN-style), built on ratatui
 iso/    live-boot image build scripts (not yet started)
-```
-
-## Platform notes
-
-- **Linux**: most complete backend — fewest OS restrictions on raw
-  ATA/NVMe passthrough.
-- **Windows**: requires elevation for everything, including plain
-  enumeration - confirmed against real hardware, opening a
-  `\\.\PhysicalDriveN` handle fails with "Access is denied" for a
-  non-admin process even for a read-only query. The target volume must
-  also be dismounted/locked before any destructive ioctl.
-- **macOS**: System Integrity Protection blocks raw ATA/NVMe passthrough,
-  so this backend wraps `diskutil secureErase`/APFS crypto-erase rather
-  than issuing firmware commands directly. This is a real capability gap,
-  not a bug.
-
-## Building
-
-```
-cargo build --workspace
 ```
 
 ## License
