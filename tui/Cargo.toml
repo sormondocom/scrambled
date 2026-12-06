@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "Full-screen terminal UI for the live-boot environment (DBAN-style)."
+description = "Full-screen terminal UI for the live-boot environment."
 
 [[bin]]
 name = "scrambled-tui"

@@ -4,8 +4,8 @@
 [![Publish live ISO](https://github.com/sormondocom/scrambled/actions/workflows/publish-iso.yml/badge.svg)](https://github.com/sormondocom/scrambled/actions/workflows/publish-iso.yml)
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](LICENSE)
 
-Open-source, cross-platform secure data erasure — a DBAN successor that
-isn't limited to a crippled free edition.
+Open-source, cross-platform secure data erasure, free for anyone —
+no paywalled tiers, no licensing, no special permission required.
 
 > ### 📀 [Download the live-boot ISO](https://github.com/sormondocom/scrambled/releases/download/live-iso/scrambled.iso)
 >
@@ -299,7 +299,7 @@ core/   platform-agnostic engine: device model, wipe methods, job
         scheduling, verification, reporting
 hal/    per-OS backends implementing core's BlockDevice trait
 cli/    command-line front-end
-tui/    full-screen UI (DBAN-style), built on ratatui
+tui/    full-screen UI, built on ratatui
 iso/    live-boot ISO build script (Alpine + an apkovl overlay)
 docs/   usage walkthroughs, see docs/USAGE.md
 ```

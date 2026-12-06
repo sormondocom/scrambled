@@ -1,5 +1,5 @@
-//! DBAN-style full-screen UI: pick device(s), pick a method, confirm,
-//! watch progress, see results. Built on ratatui/crossterm.
+//! Full-screen UI: pick device(s), pick a method, confirm, watch
+//! progress, see results. Built on ratatui/crossterm.
 //!
 //! Erase/verify runs synchronously on the main thread - the progress
 //! callback redraws directly, so the screen updates live during a long
