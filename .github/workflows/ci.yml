@@ -186,3 +186,11 @@ jobs:
     name: Build and boot-test the live ISO
     needs: build-test
     uses: ./.github/workflows/build-iso.yml
+
+  # Cross-compiles every release target (see build-binaries.yml) on
+  # every push/PR, for correctness. publish-binaries.yml reuses the
+  # same workflow to actually publish the archives on push to main.
+  binaries-build:
+    name: Cross-compile release binaries
+    needs: build-test
+    uses: ./.github/workflows/build-binaries.yml

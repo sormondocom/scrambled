@@ -1,0 +1,58 @@
+name: Publish release binaries
+
+# Mirrors publish-iso.yml: keeps one rolling GitHub Release ("builds")
+# with prebuilt CLI/TUI archives for every platform and architecture
+# this project ships, rebuilt from the latest commit on main, so
+# there's a stable direct-download URL per target instead of only a
+# 7-day CI artifact:
+#
+#   https://github.com/<owner>/<repo>/releases/download/builds/scrambled-<target>.tar.gz (or .zip)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    uses: ./.github/workflows/build-binaries.yml
+
+  publish:
+    name: Publish to the rolling release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download all built archives
+        uses: actions/download-artifact@v4
+        with:
+          pattern: scrambled-*
+          path: dist
+          merge-multiple: true
+
+      - name: Checksums
+        run: (cd dist && sha256sum * > SHA256SUMS.txt)
+
+      - name: Publish (or update) the rolling release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tag=builds
+          built="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          notes="Automatically rebuilt from commit \`${{ github.sha }}\` on $built.
+
+          Prebuilt \`scrambled\` (CLI) and \`scrambled-tui\` binaries for every platform/architecture this project ships, each archive bundling the README and LICENSE alongside the binaries. See \`SHA256SUMS.txt\` to verify a download.
+
+          This release is a rolling pointer, not a version: re-downloading later gets you whatever was most recently built, not a fixed snapshot. Rebuilt on every push to main."
+
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" dist/* --clobber
+            gh release edit "$tag" --notes "$notes"
+          else
+            gh release create "$tag" dist/* \
+              --title "scrambled prebuilt binaries (always the latest build)" \
+              --notes "$notes"
+          fi

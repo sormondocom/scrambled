@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/sormondocom/scrambled/actions/workflows/ci.yml/badge.svg)](https://github.com/sormondocom/scrambled/actions/workflows/ci.yml)
 [![Publish live ISO](https://github.com/sormondocom/scrambled/actions/workflows/publish-iso.yml/badge.svg)](https://github.com/sormondocom/scrambled/actions/workflows/publish-iso.yml)
+[![Publish binaries](https://github.com/sormondocom/scrambled/actions/workflows/publish-binaries.yml/badge.svg)](https://github.com/sormondocom/scrambled/actions/workflows/publish-binaries.yml)
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](LICENSE)
 
 Open-source, cross-platform secure data erasure, free for anyone —
@@ -17,6 +18,26 @@ no paywalled tiers, no licensing, no special permission required.
 > [`.sha256`](https://github.com/sormondocom/scrambled/releases/download/live-iso/scrambled.iso.sha256) ·
 > [release page](https://github.com/sormondocom/scrambled/releases/tag/live-iso) ·
 > [build it yourself](docs/USAGE.md#bootable-media-wiping-the-disk-youre-running-from) ·
+> this is a rolling link, not a versioned release
+
+> ### 📦 Download prebuilt binaries
+>
+> Always the latest automatic build — rebuilt on every push to
+> `main` (badge above). Each archive bundles the `scrambled` CLI and
+> `scrambled-tui` binaries for that platform, plus the README and
+> LICENSE.
+>
+> | Platform | Architecture | Download |
+> |---|---|---|
+> | Linux | x86_64 | [`scrambled-x86_64-unknown-linux-gnu.tar.gz`](https://github.com/sormondocom/scrambled/releases/download/builds/scrambled-x86_64-unknown-linux-gnu.tar.gz) |
+> | Linux | arm64 | [`scrambled-aarch64-unknown-linux-gnu.tar.gz`](https://github.com/sormondocom/scrambled/releases/download/builds/scrambled-aarch64-unknown-linux-gnu.tar.gz) |
+> | Windows | x86_64 | [`scrambled-x86_64-pc-windows-msvc.zip`](https://github.com/sormondocom/scrambled/releases/download/builds/scrambled-x86_64-pc-windows-msvc.zip) |
+> | Windows | arm64 | [`scrambled-aarch64-pc-windows-msvc.zip`](https://github.com/sormondocom/scrambled/releases/download/builds/scrambled-aarch64-pc-windows-msvc.zip) |
+> | macOS | Intel (x86_64) | [`scrambled-x86_64-apple-darwin.tar.gz`](https://github.com/sormondocom/scrambled/releases/download/builds/scrambled-x86_64-apple-darwin.tar.gz) |
+> | macOS | Apple Silicon (arm64) | [`scrambled-aarch64-apple-darwin.tar.gz`](https://github.com/sormondocom/scrambled/releases/download/builds/scrambled-aarch64-apple-darwin.tar.gz) |
+>
+> [`SHA256SUMS.txt`](https://github.com/sormondocom/scrambled/releases/download/builds/SHA256SUMS.txt) ·
+> [release page](https://github.com/sormondocom/scrambled/releases/tag/builds) ·
 > this is a rolling link, not a versioned release
 
 ## Goals

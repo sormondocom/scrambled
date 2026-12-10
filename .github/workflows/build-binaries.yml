@@ -1,0 +1,99 @@
+name: Build release binaries (reusable)
+
+# Cross-compiles the CLI and TUI for every platform/architecture
+# combination we ship, so ci.yml can prove on every push/PR that all
+# six targets actually build, and publish-binaries.yml can reuse the
+# same job to produce the archives it publishes.
+#
+# aarch64-unknown-linux-gnu is cross-compiled from the x86_64 Ubuntu
+# runner via gcc-aarch64-linux-gnu. aarch64-pc-windows-msvc and
+# x86_64-apple-darwin need no extra linker setup: the windows-latest
+# image ships the MSVC ARM64 toolset alongside the default x86_64
+# one, and Xcode's linker on the arm64 macos-latest runner already
+# supports targeting x86_64 (`-arch`) out of the box.
+
+on:
+  workflow_call:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    name: ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            archive: tar.gz
+          - os: ubuntu-latest
+            target: aarch64-unknown-linux-gnu
+            archive: tar.gz
+            apt_packages: gcc-aarch64-linux-gnu
+            cross_linker: aarch64-linux-gnu-gcc
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            archive: zip
+          - os: windows-latest
+            target: aarch64-pc-windows-msvc
+            archive: zip
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            archive: tar.gz
+          - os: macos-latest
+            target: x86_64-apple-darwin
+            archive: tar.gz
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+
+      - name: Install cross-compiler
+        if: matrix.apt_packages
+        run: sudo apt-get update && sudo apt-get install -y ${{ matrix.apt_packages }}
+
+      - name: Point cargo at the cross linker
+        if: matrix.cross_linker
+        shell: bash
+        run: |
+          var="CARGO_TARGET_$(echo ${{ matrix.target }} | tr 'a-z-' 'A-Z_')_LINKER"
+          echo "$var=${{ matrix.cross_linker }}" >> "$GITHUB_ENV"
+
+      - name: Build
+        run: cargo build --release --target ${{ matrix.target }} -p scrambled-cli -p scrambled-tui
+
+      - name: Package (tar.gz)
+        if: matrix.archive == 'tar.gz'
+        shell: bash
+        run: |
+          dir="scrambled-${{ matrix.target }}"
+          mkdir "$dir"
+          cp "target/${{ matrix.target }}/release/scrambled" "$dir/"
+          cp "target/${{ matrix.target }}/release/scrambled-tui" "$dir/"
+          cp README.md LICENSE "$dir/"
+          tar czf "$dir.tar.gz" "$dir"
+
+      - name: Package (zip)
+        if: matrix.archive == 'zip'
+        shell: pwsh
+        run: |
+          $dir = "scrambled-${{ matrix.target }}"
+          New-Item -ItemType Directory -Path $dir | Out-Null
+          Copy-Item "target\${{ matrix.target }}\release\scrambled.exe" $dir
+          Copy-Item "target\${{ matrix.target }}\release\scrambled-tui.exe" $dir
+          Copy-Item README.md,LICENSE $dir
+          Compress-Archive -Path $dir -DestinationPath "$dir.zip"
+
+      - name: Upload archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: scrambled-${{ matrix.target }}
+          path: scrambled-${{ matrix.target }}.${{ matrix.archive }}
+          retention-days: 7
